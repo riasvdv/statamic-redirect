@@ -5,6 +5,7 @@ namespace Rias\StatamicRedirect\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Support\Facades\Cache;
 use Rias\StatamicRedirect\Contracts\Redirect as RedirectContract;
 use Rias\StatamicRedirect\Data\Error;
@@ -27,6 +28,11 @@ class HandleNotFound
         if ($response->getStatusCode() !== 404 || ! config('statamic.redirect.enable', true)) {
             return $response;
         }
+
+        // Statamic's static cache reads the status and headers of a page from this
+        // event. Fire it while the response is still a 404, otherwise a redirect
+        // is stored in its place and, with shared errors, served for every 404.
+        event(new ResponsePrepared($request, $response));
 
         try {
             $site = Site::findByUrl($request->url()) ?? Site::default();
