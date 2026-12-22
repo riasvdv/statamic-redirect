@@ -2,9 +2,11 @@
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Routing\Events\ResponsePrepared;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -43,6 +45,20 @@ it('does nothing if redirect is not enabled', function () {
     });
 
     expect(Error::query()->count())->toEqual(0);
+});
+
+it('prepares the 404 for static caching before redirecting', function () {
+    Redirect::make()->source('/abc')->destination('/def')->save();
+
+    $status = null;
+    Event::listen(ResponsePrepared::class, function (ResponsePrepared $event) use (&$status) {
+        $status = $event->response->getStatusCode();
+    });
+
+    $response = $this->middleware->handle(Request::create('/abc'), fn () => new Response('', 404));
+
+    expect($status)->toBe(404)
+        ->and($response->isRedirect())->toBeTrue();
 });
 
 it('creates an error when the response is 404 and saves metadata', function () {
